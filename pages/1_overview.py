@@ -22,16 +22,16 @@ prod_2019 = production[production["year"] == 2019]["production_tonnes"].values[0
 prod_2018 = production[production["year"] == 2018]["production_tonnes"].values[0]
 prod_delta = (prod_2019 - prod_2018) / prod_2018 * 100
 
-fate_2019     = fate[fate["year"] == 2019]
-total_waste   = fate_2019[["recycled","incinerated","mismanaged","landfilled"]].values.sum()
+fate_2019   = fate[fate["year"] == 2019]
+total_waste = fate_2019[["recycled","incinerated","mismanaged","landfilled"]].values.sum()
 mismanaged_rt = fate_2019["mismanaged"].sum() / total_waste * 100 if total_waste > 0 else 0
 
 k1, k2, k3, k4 = st.columns(4)
-k1.metric("入海塑膠總量 (2019)",   f"{total_ocean/1e6:.2f} 百萬噸")
-k2.metric("前 10 國佔比",          f"{top10_share:.1f}%")
-k3.metric("全球塑膠產量 (2019)",   f"{prod_2019/1e6:.0f} 百萬噸",
+k1.metric("入海塑膠總量 (2019)",  f"{total_ocean/1e6:.2f} 百萬噸")
+k2.metric("前 10 國佔比",         f"{top10_share:.1f}%")
+k3.metric("全球塑膠產量 (2019)",  f"{prod_2019/1e6:.0f} 百萬噸",
           delta=f"{prod_delta:+.1f}% vs 2018")
-k4.metric("全球管理不當比例",      f"{mismanaged_rt:.1f}%")
+k4.metric("全球管理不當比例",     f"{mismanaged_rt:.1f}%")
 
 st.divider()
 
@@ -50,7 +50,6 @@ left, right = st.columns([1, 1])
 with left:
     st.subheader("世界分布")
     map_data = filtered.dropna(subset=["latitude", "longitude", mcol]).copy()
-    # 點大小正規化到 50–50000（單位：公尺）
     max_val = map_data[mcol].max()
     if max_val > 0:
         map_data["_size"] = (map_data[mcol] / max_val * 49000 + 1000).clip(lower=1000)
@@ -63,13 +62,16 @@ with right:
     top15 = filtered.dropna(subset=[mcol]).nlargest(15, mcol)
     t_bar, t_tree = st.tabs(["長條圖", "Treemap"])
     with t_bar:
-        st.bar_chart(top15.set_index("country_name")[[mcol]])
+        # 以選取的中文指標名作為欄位名，讓 y 軸顯示正確
+        bar_df = top15.set_index("country_name")[[mcol]].rename(columns={mcol: sel_label})
+        st.bar_chart(bar_df)
     with t_tree:
         fig = px.treemap(
             top15, path=["country_name"], values=mcol,
             color=mcol, color_continuous_scale="Reds",
+            labels={mcol: sel_label},
         )
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
 st.divider()
 
@@ -77,10 +79,14 @@ st.divider()
 t_prod, t_fate = st.tabs(["全球塑膠產量 (1950–2019)", "塑膠處理方式 (2000–2019)"])
 
 with t_prod:
-    prod_chart = production.set_index("year")[["production_tonnes"]]
+    st.caption("資料來源：Our World in Data；單位：公噸")
+    prod_chart = production.set_index("year")[["production_tonnes"]].rename(
+        columns={"production_tonnes": "全球塑膠產量 (噸)"}
+    )
     st.line_chart(prod_chart)
 
 with t_fate:
+    st.caption("資料為地區層級（非國家），僅供背景參考")
     regions = sorted(fate["entity"].unique().tolist())
     sel_region = st.selectbox("地區", regions)
     fate_region = (
