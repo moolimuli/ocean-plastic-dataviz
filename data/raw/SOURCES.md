@@ -23,4 +23,4 @@
 
 ## 待補
 
-- 國家中心點經緯度（給 st.map 用），來源待定
+- 國家中心點經緯度：已補上，來源 gavinr/world-countries-centroids（CC0），檔案 `country-centroids.csv`
