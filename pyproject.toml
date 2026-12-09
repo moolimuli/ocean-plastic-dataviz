@@ -11,6 +11,7 @@ dependencies = [
     "pandas>=3.1.2",
     "plotly>=7.2.0",
     "pycountry>=26.2.16",
+    "scipy>=1.18.1",
     "streamlit>=1.68.0",
 ]
 
