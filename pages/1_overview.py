@@ -87,12 +87,24 @@ with right:
                      x_label=sel_label, y_label="國家")
     with t_tree:
         top15_share = countries.dropna(subset=["share_global_pct"]).nlargest(15, "share_global_pct")
+        top15_pct   = top15_share["share_global_pct"].sum()
+        others_pct  = countries["share_global_pct"].sum() - top15_pct
+        others_row  = pd.DataFrame([{"country_name": f"其他國家（{others_pct:.1f}%）",
+                                      "share_global_pct": others_pct}])
+        treemap_df  = pd.concat(
+            [top15_share[["country_name", "share_global_pct"]], others_row],
+            ignore_index=True,
+        )
         fig_tree = px.treemap(
-            top15_share, path=["country_name"], values="share_global_pct",
+            treemap_df, path=["country_name"], values="share_global_pct",
             color="share_global_pct", color_continuous_scale="Reds",
             labels={"share_global_pct": "全球佔比 (%)"},
         )
-        st.caption("面積與顏色 = 全球入海塑膠佔比；不隨上方指標切換")
+        st.caption(
+            f"面積與顏色 = 全球入海塑膠佔比；"
+            f"前 15 國合計 {top15_pct:.1f}%，「其他國家」區塊為其餘 {others_pct:.1f}%（彙總）；"
+            "不隨上方指標切換"
+        )
         st.plotly_chart(fig_tree, width="stretch")
     with t_hist:
         hist_base = (
