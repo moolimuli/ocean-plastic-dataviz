@@ -18,19 +18,20 @@ total_ocean = countries["ocean_plastic_tonnes"].sum()
 top10_share = countries.nlargest(10, "ocean_plastic_tonnes")["share_global_pct"].sum()
 
 prod_2019 = production[production["year"] == 2019]["production_tonnes"].values[0]
-prod_2018 = production[production["year"] == 2018]["production_tonnes"].values[0]
-prod_delta = (prod_2019 - prod_2018) / prod_2018 * 100
+prod_1950 = production[production["year"] == 1950]["production_tonnes"].values[0]
+prod_mult = prod_2019 / prod_1950
 
 fate_world_2019 = fate[(fate["year"] == 2019) & (fate["entity"] == "World")]
 total_waste   = fate_world_2019[["recycled","incinerated","mismanaged","landfilled"]].values.sum()
 mismanaged_rt = fate_world_2019["mismanaged"].sum() / total_waste * 100 if total_waste > 0 else 0
 
 k1, k2, k3, k4 = st.columns(4)
-k1.metric("入海塑膠總量 (2019)",  f"{total_ocean/1e6:.2f} 百萬噸")
-k2.metric("前 10 國佔比",         f"{top10_share:.1f}%")
-k3.metric("全球塑膠產量 (2019)",  f"{prod_2019/1e6:.0f} 百萬噸",
-          delta=f"{prod_delta:+.1f}% vs 2018")
-k4.metric("全球管理不當比例",     f"{mismanaged_rt:.1f}%")
+k1.metric("全球入海塑膠總量 (2019)", f"{total_ocean/1e6:.2f} 百萬噸")
+k2.metric("全球前 10 國佔比",        f"{top10_share:.1f}%")
+k3.metric("全球塑膠產量 (2019)",     f"{prod_2019/1e6:.0f} 百萬噸",
+          delta=f"1950 年以來成長 {prod_mult:.0f} 倍",
+          delta_color="off")
+k4.metric("全球管理不當比例",        f"{mismanaged_rt:.1f}%")
 
 st.divider()
 
