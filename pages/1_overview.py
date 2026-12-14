@@ -41,96 +41,94 @@ METRICS = {
     "入海機率（%）":        "ocean_probability_pct",
     "人均管理不當量（kg）": "mismanaged_per_capita_kg",
 }
-st.subheader("全球概況")
-st.markdown("**海洋塑膠污染集中在哪些國家？**")
-sel_label = st.radio("指標", list(METRICS.keys()), horizontal=True)
-mcol = METRICS[sel_label]
+with st.container(border=True):
+    st.subheader("全球概況")
+    st.markdown("**海洋塑膠污染集中在哪些國家？**")
+    sel_label = st.radio("指標", list(METRICS.keys()), horizontal=True)
+    mcol = METRICS[sel_label]
 
-# ── 地圖 & Top 15 ─────────────────────────────────────────────────────────
-left, right = st.columns([1, 1])
+    # ── 地圖 & Top 15 ─────────────────────────────────────────────────────
+    left, right = st.columns([1, 1])
 
-with left:
-    st.subheader("世界分布")
-    # 排除零值與缺值（零值不顯示於地圖）
-    map_data = (
-        countries
-        .dropna(subset=["latitude", "longitude", mcol])
-        .query(f"`{mcol}` > 0")
-        .copy()
-    )
-    max_val = map_data[mcol].max()
-
-    # 半徑 ∝ sqrt(值)，讓點面積正比於數值
-    map_data["_size"] = (map_data[mcol] / max_val).pow(0.5) * 50000
-
-    # 顏色：橙→紅單一色系，透明度隨數值增加
-    def _map_color(v):
-        norm = (v / max_val) ** 0.5
-        g = int(150 * (1 - norm))       # 150 → 0（橙轉紅）
-        a = int(100 + 130 * norm)       # 100 → 230（低值較透明）
-        return [255, g, 0, a]
-
-    map_data["_color"] = map_data[mcol].apply(_map_color)
-    n_zero = (countries[mcol].fillna(0) == 0).sum()
-    st.caption(
-        f"點大小 ∝ √{sel_label}（面積正比數值）；顏色橙→紅依數值深淺；"
-        f"{n_zero} 個零值國家不顯示。"
-    )
-    st.map(map_data, latitude="latitude", longitude="longitude",
-           size="_size", color="_color")
-
-with right:
-    st.subheader("Top 15 國家")
-    top15 = countries.dropna(subset=[mcol]).nlargest(15, mcol)
-    t_bar, t_tree, t_hist = st.tabs(["長條圖", "Treemap", "分布直方圖"])
-    with t_bar:
-        bar_df = top15.set_index("country_name")[[mcol]]
-        st.bar_chart(bar_df, sort=f"-{mcol}", horizontal=True,
-                     x_label=sel_label, y_label="國家")
-    with t_tree:
-        top15_share = countries.dropna(subset=["share_global_pct"]).nlargest(15, "share_global_pct")
-        top15_pct   = top15_share["share_global_pct"].sum()
-        others_pct  = countries["share_global_pct"].sum() - top15_pct
-        others_row  = pd.DataFrame([{"country_name": f"其他國家（{others_pct:.1f}%）",
-                                      "share_global_pct": others_pct}])
-        treemap_df  = pd.concat(
-            [top15_share[["country_name", "share_global_pct"]], others_row],
-            ignore_index=True,
-        )
-        fig_tree = px.treemap(
-            treemap_df, path=["country_name"], values="share_global_pct",
-            color="share_global_pct", color_continuous_scale="Reds",
-            labels={"share_global_pct": "全球佔比（%）"},
-        )
-        st.caption(
-            f"面積與顏色 = 全球入海塑膠佔比；"
-            f"前 15 國合計 {top15_pct:.1f}%，「其他國家」區塊為其餘 {others_pct:.1f}%（彙總）；"
-            "不隨上方指標切換"
-        )
-        st.plotly_chart(fig_tree, width="stretch")
-    with t_hist:
-        hist_base = (
+    with left:
+        st.subheader("世界分布")
+        map_data = (
             countries
-            .dropna(subset=["ocean_plastic_tonnes"])
-            .query("ocean_plastic_tonnes > 0")
+            .dropna(subset=["latitude", "longitude", mcol])
+            .query(f"`{mcol}` > 0")
             .copy()
         )
-        _bins   = [0, 10, 100, 1_000, 10_000, 100_000, 1_000_000]
-        _labels = ["0–10", "10–100", "100–1K", "1K–10K", "10K–100K", "> 100K"]
-        hist_base["bin"] = pd.cut(
-            hist_base["ocean_plastic_tonnes"], bins=_bins,
-            labels=_labels, include_lowest=True,
-        )
-        counts = hist_base["bin"].value_counts().sort_index().rename("國家數")
+        max_val = map_data[mcol].max()
+
+        map_data["_size"] = (map_data[mcol] / max_val).pow(0.5) * 50000
+
+        def _map_color(v):
+            norm = (v / max_val) ** 0.5
+            g = int(150 * (1 - norm))
+            a = int(100 + 130 * norm)
+            return [255, g, 0, a]
+
+        map_data["_color"] = map_data[mcol].apply(_map_color)
+        n_zero = (countries[mcol].fillna(0) == 0).sum()
         st.caption(
-            f"入海量 > 0 的 {len(hist_base)} 個國家（排除 0 值與缺值）；"
-            "峰值在 100–1,000 噸，> 10 萬噸僅 2 國（菲律賓、馬來西亞），呈長尾分布。"
+            f"點大小 ∝ √{sel_label}（面積正比數值）；顏色橙→紅依數值深淺；"
+            f"{n_zero} 個零值國家不顯示。"
         )
-        st.bar_chart(
-            pd.DataFrame(counts),
-            x_label="入海量（噸）",
-            y_label="國家數",
-        )
+        st.map(map_data, latitude="latitude", longitude="longitude",
+               size="_size", color="_color")
+
+    with right:
+        st.subheader("Top 15 國家")
+        top15 = countries.dropna(subset=[mcol]).nlargest(15, mcol)
+        t_bar, t_tree, t_hist = st.tabs(["長條圖", "Treemap", "分布直方圖"])
+        with t_bar:
+            bar_df = top15.set_index("country_name")[[mcol]]
+            st.bar_chart(bar_df, sort=f"-{mcol}", horizontal=True,
+                         x_label=sel_label, y_label="國家")
+        with t_tree:
+            top15_share = countries.dropna(subset=["share_global_pct"]).nlargest(15, "share_global_pct")
+            top15_pct   = top15_share["share_global_pct"].sum()
+            others_pct  = countries["share_global_pct"].sum() - top15_pct
+            others_row  = pd.DataFrame([{"country_name": f"其他國家（{others_pct:.1f}%）",
+                                          "share_global_pct": others_pct}])
+            treemap_df  = pd.concat(
+                [top15_share[["country_name", "share_global_pct"]], others_row],
+                ignore_index=True,
+            )
+            fig_tree = px.treemap(
+                treemap_df, path=["country_name"], values="share_global_pct",
+                color="share_global_pct", color_continuous_scale="Reds",
+                labels={"share_global_pct": "全球佔比（%）"},
+            )
+            st.caption(
+                f"面積與顏色 = 全球入海塑膠佔比；"
+                f"前 15 國合計 {top15_pct:.1f}%，「其他國家」區塊為其餘 {others_pct:.1f}%（彙總）；"
+                "不隨上方指標切換"
+            )
+            st.plotly_chart(fig_tree, width="stretch")
+        with t_hist:
+            hist_base = (
+                countries
+                .dropna(subset=["ocean_plastic_tonnes"])
+                .query("ocean_plastic_tonnes > 0")
+                .copy()
+            )
+            _bins   = [0, 10, 100, 1_000, 10_000, 100_000, 1_000_000]
+            _labels = ["0–10", "10–100", "100–1K", "1K–10K", "10K–100K", "> 100K"]
+            hist_base["bin"] = pd.cut(
+                hist_base["ocean_plastic_tonnes"], bins=_bins,
+                labels=_labels, include_lowest=True,
+            )
+            counts = hist_base["bin"].value_counts().sort_index().rename("國家數")
+            st.caption(
+                f"入海量 > 0 的 {len(hist_base)} 個國家（排除 0 值與缺值）；"
+                "峰值在 100–1,000 噸，> 10 萬噸僅 2 國（菲律賓、馬來西亞），呈長尾分布。"
+            )
+            st.bar_chart(
+                pd.DataFrame(counts),
+                x_label="入海量（噸）",
+                y_label="國家數",
+            )
 
 st.divider()
 
