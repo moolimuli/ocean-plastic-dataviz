@@ -1,7 +1,6 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-import plotly.graph_objects as go
 
 if "countries" not in st.session_state:
     st.error("請用 streamlit run app.py 啟動")
@@ -83,13 +82,9 @@ with right:
     top15 = countries.dropna(subset=[mcol]).nlargest(15, mcol)
     t_bar, t_tree = st.tabs(["長條圖", "Treemap"])
     with t_bar:
-        fig_bar = px.bar(
-            top15, x="country_name", y=mcol,
-            labels={"country_name": "國家", mcol: sel_label},
-            category_orders={"country_name": top15["country_name"].tolist()},
-        )
-        fig_bar.update_layout(xaxis_tickangle=-40)
-        st.plotly_chart(fig_bar, width="stretch")
+        bar_df = top15.set_index("country_name")[[mcol]]
+        st.bar_chart(bar_df, sort=f"-{mcol}", horizontal=True,
+                     x_label=sel_label, y_label="國家")
     with t_tree:
         top15_share = countries.dropna(subset=["share_global_pct"]).nlargest(15, "share_global_pct")
         fig_tree = px.treemap(
@@ -102,61 +97,27 @@ with right:
 
 st.divider()
 
-# ── 產量 vs 廢棄物處理（2000–2019）────────────────────────────────────────
-st.subheader("全球塑膠產量 vs 廢棄物處理方式（2000–2019）")
+# ── 產量 & 廢棄物處理（tabs）─────────────────────────────────────────────
+st.subheader("全球塑膠：產量與廢棄物處理方式")
 st.markdown("**我們處理塑膠的速度跟得上生產速度嗎？**")
-st.caption("虛線 = 全球塑膠產量；堆疊面積 = 廢棄物去向（管理不當為橙色）；單位：百萬噸。")
 
-FATE_COLS = {
-    "landfilled": "掩埋",
-    "mismanaged": "管理不當",
-    "incinerated": "焚化",
-    "recycled":   "回收",
-}
-FATE_COLORS = {
-    "landfilled": "#4393c3",
-    "mismanaged": "#f4a582",
-    "incinerated": "#92c5de",
-    "recycled":   "#74c476",
-}
+t_prod, t_fate = st.tabs(["全球塑膠產量 1950–2019", "廢棄物處理方式 2000–2019"])
 
-fate_world = fate[fate["entity"] == "World"].sort_values("year")
-prod_2000  = production[production["year"] >= 2000].sort_values("year")
+with t_prod:
+    st.caption("資料來源：Our World in Data；單位：百萬噸。")
+    prod_chart = production.set_index("year")[["production_tonnes"]] / 1e6
+    prod_chart.columns = ["產量（百萬噸）"]
+    st.line_chart(prod_chart, y_label="百萬噸")
 
-# 最大量排最下層
-col_order = (
-    fate_world[list(FATE_COLS.keys())].mean()
-    .sort_values(ascending=False).index.tolist()
-)
-
-years_fate = fate_world["year"].astype(str).tolist()
-years_prod = prod_2000["year"].astype(str).tolist()
-
-fig_trend = go.Figure()
-for col in col_order:
-    fig_trend.add_trace(go.Scatter(
-        x=years_fate,
-        y=fate_world[col] / 1e6,
-        name=FATE_COLS[col],
-        stackgroup="waste",
-        line=dict(width=0.5),
-        fillcolor=FATE_COLORS[col],
-        hovertemplate="%{y:.1f} 百萬噸<extra>" + FATE_COLS[col] + "</extra>",
-    ))
-
-fig_trend.add_trace(go.Scatter(
-    x=years_prod,
-    y=prod_2000["production_tonnes"] / 1e6,
-    name="全球塑膠產量",
-    mode="lines",
-    line=dict(color="black", width=2.5, dash="dash"),
-    hovertemplate="%{y:.0f} 百萬噸<extra>全球塑膠產量</extra>",
-))
-
-fig_trend.update_layout(
-    xaxis_title="年份",
-    yaxis_title="百萬噸",
-    legend_title_text="類別",
-    hovermode="x unified",
-)
-st.plotly_chart(fig_trend, width="stretch")
+with t_fate:
+    FATE_COLS = {"landfilled": "掩埋", "mismanaged": "管理不當",
+                 "incinerated": "焚化", "recycled": "回收"}
+    regions = sorted(fate["entity"].unique())
+    sel_fate_region = st.selectbox(
+        "地區", regions, index=regions.index("World") if "World" in regions else 0
+    )
+    fate_sel = fate[(fate["entity"] == sel_fate_region) & (fate["year"] >= 2000)].sort_values("year")
+    fate_chart = fate_sel.set_index("year")[list(FATE_COLS.keys())] / 1e6
+    fate_chart = fate_chart.rename(columns=FATE_COLS)
+    st.caption("堆疊面積 = 廢棄物去向；單位：百萬噸。")
+    st.area_chart(fate_chart, y_label="百萬噸")

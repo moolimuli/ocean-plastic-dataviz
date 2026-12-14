@@ -19,34 +19,40 @@ st.title("成因分析")
 # ── H2 四象限散點圖 ───────────────────────────────────────────────────────
 st.subheader("H2　管理失能 × 入海機率（四象限）")
 st.markdown("**污染嚴重的國家，是因為管理差，還是因為地形容易入海？**")
-st.caption("右上象限「雙高」37 國佔全球入海量 58.3%；虛線為各軸中位數，點大小 = 入海量。")
 
 quad_df = countries.dropna(
     subset=["mismanaged_per_capita_kg", "ocean_probability_pct", "quadrant"]
 ).copy()
-# 最小泡泡調高，避免出現幾乎看不見的點
 quad_df["_size"] = quad_df["log_ocean_plastic"].fillna(0).clip(lower=2.0)
+
+n_zero_prob = (quad_df["ocean_probability_pct"] == 0).sum()
+quad_plot   = quad_df[quad_df["ocean_probability_pct"] > 0].copy()
 
 med_x = quad_df["mismanaged_per_capita_kg"].median()
 med_y = quad_df["ocean_probability_pct"].median()
-# x 軸截到第 97 百分位，避免少數極端值壓縮大多數國家
 x_cap = quad_df["mismanaged_per_capita_kg"].quantile(0.97)
 
+zero_note = f"排除 {n_zero_prob} 個入海機率為 0 的國家；" if n_zero_prob > 0 else ""
+st.caption(
+    f"{zero_note}右上象限「雙高」37 國佔全球入海量 58.3%；"
+    f"管理失能中位數 {med_x:.1f} kg、入海機率中位數 {med_y:.2f}%；"
+    "點大小 = log(入海量)；入海機率是國家平均值，未依垃圾位置加權（見 Q&A）。"
+)
 fig_h2 = px.scatter(
-    quad_df,
+    quad_plot,
     x="mismanaged_per_capita_kg",
     y="ocean_probability_pct",
     size="_size",
     color="quadrant",
     hover_name="country_name",
     size_max=55,
-    log_y=True,          # y 軸 log：入海機率分布極度偏斜，取 log 後各象限才看得清
-    range_x=[0, x_cap],  # 截掉右側極端值（如菲律賓 37 kg 仍可 hover 看到）
+    log_y=True,
+    range_x=[0, x_cap],
     color_discrete_map={
-        "高管理失能×高入海機率": "#e41a1c",
-        "高管理失能×低入海機率": "#ff7f00",
-        "低管理失能×高入海機率": "#377eb8",
-        "低管理失能×低入海機率": "#4daf4a",
+        "高管理失能×高入海機率": "#e63946",
+        "高管理失能×低入海機率": "#999999",
+        "低管理失能×高入海機率": "#aaaaaa",
+        "低管理失能×低入海機率": "#cccccc",
     },
     labels={
         "mismanaged_per_capita_kg": "人均管理不當量 (kg)",
@@ -66,7 +72,6 @@ fig_h2.add_hline(
     annotation_text=f"入海機率中位數 {med_y:.2f}%",
     annotation_position="bottom left",
 )
-# 四象限角落標籤
 for text, px_pos, py_pos, xanchor, yanchor in [
     ("高管理失能×高入海機率", 0.97, 0.97, "right", "top"),
     ("低管理失能×高入海機率", 0.03, 0.97, "left",  "top"),

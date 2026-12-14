@@ -96,6 +96,11 @@ all_names = (gdp_raw[["Entity", "Code"]].drop_duplicates(subset=["Code"])
 main["country_name"] = main["country_name"].fillna(main["Code"].map(all_names))
 # 最終 fallback：用 Code 當名稱
 main["country_name"] = main["country_name"].fillna(main["Code"])
+
+# 手動補顯示名稱（GDP 資料不收錄、fallback 後顯示為代碼的地區）
+_MANUAL_NAMES = {"MAF": "Saint Martin (French part)"}
+for iso3, name in _MANUAL_NAMES.items():
+    main.loc[main["Code"] == iso3, "country_name"] = name
 log(f"  合併 GDP 後：{len(main)} 列\n")
 
 
@@ -140,14 +145,33 @@ cent = (cent_raw.dropna(subset=["Code"])
 
 main = main.merge(cent, on="Code", how="left")
 missing_cent = main.loc[main["latitude"].isna(), "Code"].tolist()
-log(f"  缺中心點（{len(missing_cent)} 個）：{missing_cent}\n")
+log(f"  缺中心點（{len(missing_cent)} 個）：{missing_cent}")
+
+# 手動補座標（gavinr/world-countries-centroids 未收錄的地區）
+# 來源：Google Maps 中心點目測確認
+_MANUAL_CENTROIDS = {
+    "TWN": (23.6978,  120.9605),
+    "HKG": (22.3193,  114.1694),
+    "MAC": (22.1987,  113.5439),
+    "ESH": (24.2155,  -12.8858),
+}
+_manual_added = []
+for iso3, (lat, lon) in _MANUAL_CENTROIDS.items():
+    mask = (main["Code"] == iso3) & main["latitude"].isna()
+    if mask.any():
+        main.loc[mask, "latitude"]  = lat
+        main.loc[mask, "longitude"] = lon
+        _manual_added.append(iso3)
+log(f"  手動補座標（{len(_manual_added)} 個）：{_manual_added}")
+missing_cent_after = main.loc[main["latitude"].isna(), "Code"].tolist()
+log(f"  補座標後仍缺中心點（{len(missing_cent_after)} 個）：{missing_cent_after}\n")
 
 
 # ── 5. 地理分類 & 異常值標記 ──────────────────────────────────────────────
 log("## 5. 地理分類與異常值標記\n")
 
-# 內陸國：CIA 海岸線 = 0
-main["is_landlocked"] = main["coastline_km"].fillna(0) == 0
+# 內陸國：CIA 海岸線明確為 0（NaN = 無資料，不視為內陸）
+main["is_landlocked"] = (main["coastline_km"] == 0) & main["coastline_km"].notna()
 # 島國清單（UN SIDS + 其他公認島國）
 ISLAND_ISO3 = {
     "ATG","BHS","BRB","CPV","COM","CUB","DMA","DOM","FJI","GRD",
@@ -155,6 +179,7 @@ ISLAND_ISO3 = {
     "NRU","NZL","PLW","PNG","PHL","KNA","WSM","STP","SYC","SGP",
     "SLB","TLS","TON","TTO","TUV","VUT","VCT","CYP","ISL","IDN",
     "JPN","GBR","IRL","TWN","LKA","BRN","TMP","COK","NIU",
+    "MAF","SXM",  # 法屬聖馬丁、荷屬聖馬丁：缺海岸線資料，明確歸為島國
 }
 
 main["is_island"] = main["Code"].isin(ISLAND_ISO3)
