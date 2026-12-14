@@ -51,29 +51,30 @@ left, right = st.columns([1, 1])
 
 with left:
     st.subheader("世界分布")
-    map_data = countries.dropna(subset=["latitude", "longitude", mcol]).copy()
+    # 排除零值與缺值（零值不顯示於地圖）
+    map_data = (
+        countries
+        .dropna(subset=["latitude", "longitude", mcol])
+        .query(f"`{mcol}` > 0")
+        .copy()
+    )
     max_val = map_data[mcol].max()
-    if max_val > 0:
-        map_data["_size"] = (map_data[mcol] / max_val * 49000 + 1000).clip(lower=1000)
-    else:
-        map_data["_size"] = 5000
 
-    q33 = map_data[mcol].quantile(0.33)
-    q67 = map_data[mcol].quantile(0.67)
+    # 半徑 ∝ sqrt(值)，讓點面積正比於數值
+    map_data["_size"] = (map_data[mcol] / max_val).pow(0.5) * 50000
 
+    # 顏色：橙→紅單一色系，透明度隨數值增加
     def _map_color(v):
-        if pd.isna(v) or v == 0:
-            return [160, 160, 160, 80]
-        elif v <= q33:
-            return [65, 182, 196, 160]
-        elif v <= q67:
-            return [255, 165, 0, 200]
-        else:
-            return [215, 25, 28, 220]
+        norm = (v / max_val) ** 0.5
+        g = int(150 * (1 - norm))       # 150 → 0（橙轉紅）
+        a = int(100 + 130 * norm)       # 100 → 230（低值較透明）
+        return [255, g, 0, a]
 
     map_data["_color"] = map_data[mcol].apply(_map_color)
+    n_zero = (countries[mcol].fillna(0) == 0).sum()
     st.caption(
-        f"顏色三等分（{sel_label}）：🔵 藍綠 ≤ {q33:.2f}　🟠 橙 ≤ {q67:.2f}　🔴 紅 > {q67:.2f}"
+        f"點大小 ∝ √{sel_label}（面積正比數值）；顏色橙→紅依數值深淺；"
+        f"{n_zero} 個零值國家不顯示。"
     )
     st.map(map_data, latitude="latitude", longitude="longitude",
            size="_size", color="_color")
