@@ -116,6 +116,32 @@ log(f"  缺人口的國家（{len(missing_pop)} 個）：{missing_pop}")
 log(f"  合併人口後：{len(main)} 列\n")
 
 
+# ── 2c. World Bank 所得分組（2019 年）────────────────────────────────────
+log("## 2c. World Bank 所得分組（2019 年）\n")
+
+income_raw = pd.read_csv(RAW / "world-bank-income-groups.csv")
+income_2019 = income_raw[income_raw["Year"] == 2019].copy()
+income_2019 = income_2019[~income_2019["Code"].fillna("").str.startswith("OWID_")]
+income_2019 = income_2019.dropna(subset=["Code"])
+
+_WB_INCOME_ZH = {
+    "Low-income countries":          "低所得",
+    "Lower-middle-income countries": "中低所得",
+    "Upper-middle-income countries": "中高所得",
+    "High-income countries":         "高所得",
+}
+income_2019 = income_2019.copy()
+income_2019["wb_income_group"] = income_2019.iloc[:, -1].map(_WB_INCOME_ZH)
+income_2019 = income_2019[["Code", "wb_income_group"]]
+
+log(f"  world-bank-income-groups.csv 2019：{len(income_2019)} 筆")
+main = main.merge(income_2019, on="Code", how="left")
+missing_income = main.loc[main["wb_income_group"].isna(), "Code"].tolist()
+log(f"  缺所得分組的國家（{len(missing_income)} 個）：{missing_income}")
+log(f"  各分組國家數：{main['wb_income_group'].value_counts().to_dict()}")
+log(f"  合併所得分組後：{len(main)} 列\n")
+
+
 # ── 3. 海岸線（CIA Factbook）─────────────────────────────────────────────
 log("## 3. 海岸線（CIA Factbook）\n")
 
@@ -274,7 +300,7 @@ COL_ORDER = [
     "ocean_plastic_tonnes", "share_global_pct",
     "mismanaged_per_capita_kg", "ocean_probability_pct",
     # 補充
-    "gdp_per_capita_2015usd",
+    "gdp_per_capita_2015usd", "wb_income_group",
     "coastline_km", "coast_to_area_ratio",
     # 分類 & 旗標
     "geo_type", "is_island", "is_landlocked", "flag_zero_island",

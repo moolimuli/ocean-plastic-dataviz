@@ -27,6 +27,13 @@
   缺人口的國家（0 個）：[]
   合併人口後：163 列
 
+## 2c. World Bank 所得分組（2019 年）
+
+  world-bank-income-groups.csv 2019：218 筆
+  缺所得分組的國家（4 個）：['ESH', 'GLP', 'MTQ', 'REU']
+  各分組國家數：{'高所得': 59, '中高所得': 44, '中低所得': 39, '低所得': 17}
+  合併所得分組後：163 列
+
 ## 3. 海岸線（CIA Factbook）
 
   coastlines.csv：235 列
@@ -60,7 +67,7 @@
 
 ## 7. 輸出檔案
 
-  countries_2019.csv：163 列 × 30 欄
+  countries_2019.csv：163 列 × 31 欄
   global_production.csv：69 列
   plastic_fate.csv：200 列
 
