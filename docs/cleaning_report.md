@@ -19,6 +19,14 @@
   缺 GDP 的國家（12 個）：['ERI', 'ESH', 'GLP', 'GUF', 'MAF', 'MCO', 'MTQ', 'PRK', 'REU', 'TWN', 'VEN', 'YEM']
   合併 GDP 後：163 列
 
+## 2b. 人口（OWID，2019 年）
+
+  population.csv
+    2019 原始 257 筆 → 排除彙總列後 243 筆
+  population.csv 2019：243 筆（排除彙總列後）
+  缺人口的國家（0 個）：[]
+  合併人口後：163 列
+
 ## 3. 海岸線（CIA Factbook）
 
   coastlines.csv：235 列
@@ -52,7 +60,7 @@
 
 ## 7. 輸出檔案
 
-  countries_2019.csv：163 列 × 25 欄
+  countries_2019.csv：163 列 × 30 欄
   global_production.csv：69 列
   plastic_fate.csv：200 列
 

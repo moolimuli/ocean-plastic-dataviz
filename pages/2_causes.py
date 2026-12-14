@@ -16,6 +16,40 @@ GEO_TYPE_ZH = {
 
 st.title("成因分析")
 
+# ── 規模分析：三因素百分位 ────────────────────────────────────────────────
+st.subheader("三因素分析：規模、管理、地理")
+st.markdown("**為什麼是這些國家？人口規模、廢棄物管理能力、地形條件各扮演什麼角色？**")
+st.caption("長條＝全球百分位（0–100），越長代表該因素越突出。")
+
+top10_scale = (
+    countries
+    .dropna(subset=["ocean_plastic_tonnes",
+                    "pctrank_population",
+                    "pctrank_mismanaged_per_capita",
+                    "pctrank_ocean_probability"])
+    .nlargest(10, "ocean_plastic_tonnes")
+    [["country_name", "pctrank_population",
+      "pctrank_mismanaged_per_capita", "pctrank_ocean_probability"]]
+    .rename(columns={
+        "pctrank_population":            "人口",
+        "pctrank_mismanaged_per_capita": "人均管理不當量",
+        "pctrank_ocean_probability":     "入海機率",
+    })
+    .set_index("country_name")
+)
+
+st.bar_chart(
+    top10_scale,
+    horizontal=True,
+    sort=False,
+    stack=False,
+    color=["#0077BB", "#EE7733", "#AA3377"],
+    x_label="全球百分位（0–100）",
+    y_label="國家（依入海量由大到小）",
+)
+
+st.divider()
+
 # ── H2 四象限散點圖 ───────────────────────────────────────────────────────
 st.subheader("H2　管理失能 × 入海機率（四象限）")
 st.markdown("**污染嚴重的國家，是因為管理差，還是因為地形容易入海？**")
