@@ -1,5 +1,4 @@
 import streamlit as st
-import pandas as pd
 import plotly.express as px
 
 if "countries" not in st.session_state:
@@ -123,26 +122,34 @@ st.plotly_chart(fig_h2, width="stretch")
 
 st.divider()
 
-# ── H3 經濟發展 × 管理失能 ───────────────────────────────────────────────
-st.subheader("H3　經濟發展 × 管理失能")
+# ── H3 所得分組 × 管理失能 ───────────────────────────────────────────────
+st.subheader("H3　所得分組 × 管理失能")
 st.markdown("**越有錢的國家，廢棄物管理越好嗎？**")
-st.caption("高所得中位數（0.5 kg）遠低於低中所得（約 10 kg）；倒 U 型假設不成立，呈單調負相關。")
-
-gdp_valid = countries.dropna(
-    subset=["gdp_per_capita_2015usd", "mismanaged_per_capita_kg"]
-).copy()
-gdp_valid["GDP 分組"] = pd.qcut(
-    gdp_valid["gdp_per_capita_2015usd"], q=3,
-    labels=["低所得", "中所得", "高所得"],
+st.caption(
+    "資料來源：World Bank 官方所得分組（2019 年）。"
+    "高所得中位數（0.46 kg）遠低於其他三組（約 10 kg），倒 U 型假設不成立；"
+    "低、中低、中高所得的中位數差距有限，高所得後才出現跳躍式下降。"
 )
-# log scale：高所得中位數僅 0.5 kg，線性尺度下會被低所得（max 69 kg）壓扁
-gdp_valid["_y"] = gdp_valid["mismanaged_per_capita_kg"].clip(lower=0.001)
+
+INCOME_ORDER = ["低所得", "中低所得", "中高所得", "高所得"]
+wb_valid = (
+    countries
+    .dropna(subset=["wb_income_group", "mismanaged_per_capita_kg"])
+    .copy()
+)
+wb_valid["_y"] = wb_valid["mismanaged_per_capita_kg"].clip(lower=0.001)
+n_map = wb_valid.groupby("wb_income_group").size()
+wb_valid["所得分組"] = wb_valid["wb_income_group"].apply(
+    lambda g: f"{g}<br>(n={n_map[g]})"
+)
+order_with_n = [f"{g}<br>(n={n_map.get(g, 0)})" for g in INCOME_ORDER]
+
 fig_h3 = px.box(
-    gdp_valid, x="GDP 分組", y="_y",
-    color="GDP 分組",
+    wb_valid, x="所得分組", y="_y",
     log_y=True,
-    labels={"_y": "人均管理不當量 (kg，log scale)"},
-    category_orders={"GDP 分組": ["低所得", "中所得", "高所得"]},
+    labels={"_y": "人均管理不當量 (kg，log scale)", "所得分組": "所得組別"},
+    category_orders={"所得分組": order_with_n},
+    height=460,
 )
 fig_h3.update_layout(showlegend=False)
 st.plotly_chart(fig_h3, width="stretch")

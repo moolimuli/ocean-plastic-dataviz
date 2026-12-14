@@ -21,6 +21,7 @@
 | gdp-per-capita-worldbank.csv | 人均 GDP＋OWID 洲別 | 1990 起，國家層級，無台灣 | https://ourworldindata.org/grapher/gdp-per-capita-worldbank.csv |
 | coastlines.csv | 國土面積、海岸線長度與比值（CIA Factbook、WRI） | 國家層級 | https://github.com/lsys/country-coastline-distance （CC0） |
 | population.csv | 人口數（OWID，原始來源 Gapminder／HYDE／UN） | 1800 起，國家層級，含台灣 | https://ourworldindata.org/grapher/population.csv |
+| world-bank-income-groups.csv | World Bank 官方所得分組（4 類） | 1987 起，國家層級，含台灣 | https://ourworldindata.org/grapher/world-bank-income-groups.csv |
 
 ## 待補
 
