@@ -1,13 +1,11 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-import numpy as np
 
-if "filtered" not in st.session_state:
+if "countries" not in st.session_state:
     st.error("請用 streamlit run app.py 啟動")
     st.stop()
 
-filtered  = st.session_state["filtered"]
 countries = st.session_state["countries"]
 
 GEO_TYPE_ZH = {
@@ -20,134 +18,122 @@ st.title("成因分析")
 
 # ── H2 四象限散點圖 ───────────────────────────────────────────────────────
 st.subheader("H2　管理失能 × 入海機率（四象限）")
-st.caption(
-    "切點：人均管理不當量中位數 & 入海機率中位數。"
-    "右上象限「雙高」37 國合計佔全球入海量 58.3%，是最值得關注的污染來源。"
-)
+st.markdown("**污染嚴重的國家，是因為管理差，還是因為地形容易入海？**")
 
-quad_df = (
-    filtered
-    .dropna(subset=["mismanaged_per_capita_kg","ocean_probability_pct","quadrant"])
-    [["country_name","mismanaged_per_capita_kg","ocean_probability_pct",
-      "log_ocean_plastic","quadrant"]]
-    .rename(columns={
-        "country_name":           "國家",
-        "mismanaged_per_capita_kg":"人均管理不當量 (kg)",
-        "ocean_probability_pct":  "入海機率 (%)",
-        "log_ocean_plastic":      "log(入海塑膠量)",
-        "quadrant":               "象限",
-    })
+quad_df = countries.dropna(
+    subset=["mismanaged_per_capita_kg", "ocean_probability_pct", "quadrant"]
+).copy()
+quad_df["_size"] = quad_df["log_ocean_plastic"].fillna(0).clip(lower=2.0)
+
+n_zero_prob = (quad_df["ocean_probability_pct"] == 0).sum()
+quad_plot   = quad_df[quad_df["ocean_probability_pct"] > 0].copy()
+
+med_x = quad_df["mismanaged_per_capita_kg"].median()
+med_y = quad_df["ocean_probability_pct"].median()
+x_cap = quad_df["mismanaged_per_capita_kg"].quantile(0.97)
+
+zero_note = f"排除 {n_zero_prob} 個入海機率為 0 的國家；" if n_zero_prob > 0 else ""
+st.caption(
+    f"{zero_note}右上象限「雙高」37 國佔全球入海量 58.3%；"
+    f"管理失能中位數 {med_x:.1f} kg、入海機率中位數 {med_y:.2f}%；"
+    "點大小 = log(入海量)；入海機率是國家平均值，未依垃圾位置加權（見 Q&A）。"
 )
-st.scatter_chart(
-    quad_df,
-    x="人均管理不當量 (kg)",
-    y="入海機率 (%)",
-    size="log(入海塑膠量)",
-    color="象限",
+fig_h2 = px.scatter(
+    quad_plot,
+    x="mismanaged_per_capita_kg",
+    y="ocean_probability_pct",
+    size="_size",
+    color="quadrant",
+    hover_name="country_name",
+    size_max=55,
+    log_y=True,
+    range_x=[0, x_cap],
+    color_discrete_map={
+        "高管理失能×高入海機率": "#e63946",
+        "高管理失能×低入海機率": "#999999",
+        "低管理失能×高入海機率": "#aaaaaa",
+        "低管理失能×低入海機率": "#cccccc",
+    },
+    labels={
+        "mismanaged_per_capita_kg": "人均管理不當量 (kg)",
+        "ocean_probability_pct":    "入海機率 (%, log scale)",
+        "quadrant":                 "象限",
+        "_size":                    "log(入海塑膠量)",
+    },
+    height=580,
 )
+fig_h2.add_vline(
+    x=med_x, line_dash="dash", line_color="gray",
+    annotation_text=f"管理失能中位數 {med_x:.1f} kg",
+    annotation_position="top right",
+)
+fig_h2.add_hline(
+    y=med_y, line_dash="dash", line_color="gray",
+    annotation_text=f"入海機率中位數 {med_y:.2f}%",
+    annotation_position="bottom left",
+)
+for text, px_pos, py_pos, xanchor, yanchor in [
+    ("高管理失能×高入海機率", 0.97, 0.97, "right", "top"),
+    ("低管理失能×高入海機率", 0.03, 0.97, "left",  "top"),
+    ("高管理失能×低入海機率", 0.97, 0.03, "right", "bottom"),
+    ("低管理失能×低入海機率", 0.03, 0.03, "left",  "bottom"),
+]:
+    fig_h2.add_annotation(
+        text=text, xref="paper", yref="paper",
+        x=px_pos, y=py_pos, xanchor=xanchor, yanchor=yanchor,
+        showarrow=False, font=dict(size=11, color="gray"),
+        bgcolor="rgba(255,255,255,0.75)", borderpad=4,
+    )
+fig_h2.update_layout(legend_title_text="象限")
+st.plotly_chart(fig_h2, width="stretch")
 
 st.divider()
 
-# ── 分布直方圖（log 轉換，放在 tabs）────────────────────────────────────
-st.subheader("指標分布（log 轉換後）")
-st.caption("分布極度偏斜，取 log1p 後才能看出各國的相對差距")
+# ── H3 經濟發展 × 管理失能 ───────────────────────────────────────────────
+st.subheader("H3　經濟發展 × 管理失能")
+st.markdown("**越有錢的國家，廢棄物管理越好嗎？**")
+st.caption("高所得中位數（0.5 kg）遠低於低中所得（約 10 kg）；倒 U 型假設不成立，呈單調負相關。")
 
-def draw_histogram(col_name, x_label):
-    data = filtered[col_name].dropna()
-    counts, bins = np.histogram(data, bins=20)
-    bin_labels = [f"{b:.1f}" for b in bins[:-1]]
-    st.bar_chart(pd.DataFrame({"國家數": counts}, index=bin_labels))
-
-h_tab1, h_tab2 = st.tabs(["人均管理不當量", "入海塑膠量"])
-with h_tab1:
-    st.caption("x 軸：log1p(人均管理不當量 kg)")
-    draw_histogram("log_mismanaged_per_capita", "log1p(人均管理不當量)")
-with h_tab2:
-    st.caption("x 軸：log1p(入海塑膠量 噸)")
-    draw_histogram("log_ocean_plastic", "log1p(入海塑膠量)")
-
-st.divider()
-
-# ── H3 人均 GDP × 管理失能 ───────────────────────────────────────────────
-st.subheader("H3　經濟發展 × 管理失能（倒 U 型假設）")
-st.caption(
-    "假設：中所得國家人均管理不當量最高（倒 U 型）。"
-    "實際結果：低所得與中所得中位數接近（約 10–11 kg），高所得驟降至 0.5 kg 以下，"
-    "呈現單調負相關（Spearman ρ = −0.56），假設不成立。"
+gdp_valid = countries.dropna(
+    subset=["gdp_per_capita_2015usd", "mismanaged_per_capita_kg"]
+).copy()
+gdp_valid["GDP 分組"] = pd.qcut(
+    gdp_valid["gdp_per_capita_2015usd"], q=3,
+    labels=["低所得", "中所得", "高所得"],
 )
-
-gdp_left, gdp_right = st.columns(2)
-
-with gdp_left:
-    st.caption("散點圖：log(人均 GDP) × 人均管理不當量，顏色 = 洲別")
-    gdp_df = (
-        filtered
-        .dropna(subset=["log_gdp_per_capita","mismanaged_per_capita_kg","owid_region"])
-        [["country_name","log_gdp_per_capita","mismanaged_per_capita_kg","owid_region"]]
-        .rename(columns={
-            "country_name":           "國家",
-            "log_gdp_per_capita":     "log(人均 GDP)",
-            "mismanaged_per_capita_kg":"人均管理不當量 (kg)",
-            "owid_region":            "洲別",
-        })
-    )
-    st.scatter_chart(gdp_df, x="log(人均 GDP)", y="人均管理不當量 (kg)", color="洲別")
-
-with gdp_right:
-    st.caption("箱型圖：各洲人均管理不當量分布")
-    box_gdp = filtered.dropna(subset=["owid_region","mismanaged_per_capita_kg"])
-    fig = px.box(
-        box_gdp, x="owid_region", y="mismanaged_per_capita_kg",
-        color="owid_region",
-        labels={
-            "owid_region":            "洲別",
-            "mismanaged_per_capita_kg":"人均管理不當量 (kg)",
-        },
-    )
-    fig.update_layout(showlegend=False, xaxis_tickangle=-30)
-    st.plotly_chart(fig, width="stretch")
+# log scale：高所得中位數僅 0.5 kg，線性尺度下會被低所得（max 69 kg）壓扁
+gdp_valid["_y"] = gdp_valid["mismanaged_per_capita_kg"].clip(lower=0.001)
+fig_h3 = px.box(
+    gdp_valid, x="GDP 分組", y="_y",
+    color="GDP 分組",
+    log_y=True,
+    labels={"_y": "人均管理不當量 (kg，log scale)"},
+    category_orders={"GDP 分組": ["低所得", "中所得", "高所得"]},
+)
+fig_h3.update_layout(showlegend=False)
+st.plotly_chart(fig_h3, width="stretch")
 
 st.divider()
 
 # ── H5 海岸線密度 × 入海機率 ─────────────────────────────────────────────
-st.subheader("H5　海岸線密度 × 入海機率")
-st.caption(
-    "海岸線長度與入海機率幾乎無相關（Spearman ρ = 0.007），"
-    "海岸線／國土比則有中度正相關（ρ = 0.38）；島國入海機率中位數（3.5%）約為大陸沿海國（0.36%）的 10 倍。"
-    "注意：入海機率本身已含地形因素，此處定位為「用直觀地理特徵拆解入海機率」，非完全獨立解釋。"
+st.subheader("H5　地理位置 × 入海機率")
+st.markdown("**島國比大陸沿海國更容易讓塑膠流入海洋嗎？**")
+st.caption("島國入海機率中位數（3.5%）約為大陸沿海國（0.36%）的 10 倍；內陸國不納入比較。")
+
+box_coast = (
+    countries
+    .dropna(subset=["ocean_probability_pct", "geo_type"])
+    .query("geo_type != 'landlocked'")
+    .copy()
 )
-
-coast_left, coast_right = st.columns(2)
-
-with coast_left:
-    st.caption("散點圖：海岸線／國土比 × 入海機率，顏色 = 地理分類")
-    coast_data = filtered.dropna(subset=["coast_to_area_ratio","ocean_probability_pct"]).copy()
-    coast_data["地理分類"] = coast_data["geo_type"].map(GEO_TYPE_ZH)
-    coast_df = (
-        coast_data
-        [["country_name","coast_to_area_ratio","ocean_probability_pct","地理分類"]]
-        .rename(columns={
-            "country_name":        "國家",
-            "coast_to_area_ratio": "海岸線／國土比 (km/km²)",
-            "ocean_probability_pct":"入海機率 (%)",
-        })
-    )
-    st.scatter_chart(
-        coast_df,
-        x="海岸線／國土比 (km/km²)",
-        y="入海機率 (%)",
-        color="地理分類",
-    )
-
-with coast_right:
-    st.caption("箱型圖：地理分類 × 入海機率")
-    box_coast = filtered.dropna(subset=["ocean_probability_pct","geo_type"]).copy()
-    box_coast["地理分類"] = box_coast["geo_type"].map(GEO_TYPE_ZH)
-    fig2 = px.box(
-        box_coast, x="地理分類", y="ocean_probability_pct",
-        color="地理分類",
-        labels={"ocean_probability_pct": "入海機率 (%)"},
-        category_orders={"地理分類": ["內陸國","大陸沿海國","島國"]},
-    )
-    fig2.update_layout(showlegend=False)
-    st.plotly_chart(fig2, width="stretch")
+box_coast["地理分類"] = box_coast["geo_type"].map(GEO_TYPE_ZH)
+box_coast["_y"] = box_coast["ocean_probability_pct"].clip(lower=0.001)
+fig_h5 = px.box(
+    box_coast, x="地理分類", y="_y",
+    color="地理分類",
+    log_y=True,
+    labels={"_y": "入海機率 (%, log scale)"},
+    category_orders={"地理分類": ["大陸沿海國", "島國"]},
+)
+fig_h5.update_layout(showlegend=False)
+st.plotly_chart(fig_h5, width="stretch")

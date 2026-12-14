@@ -6,7 +6,6 @@ if "countries" not in st.session_state:
     st.stop()
 
 countries = st.session_state["countries"]
-filtered  = st.session_state["filtered"]
 
 GEO_TYPE_ZH = {
     "landlocked":         "內陸國",
@@ -77,7 +76,7 @@ COMPARE_COLS = {
     "ocean_probability_pct":   "入海機率 (%)",
     "gdp_per_capita_2015usd":  "人均 GDP (USD)",
     "coastline_km":            "海岸線 (km)",
-    "coast_to_area_ratio":     "海岸線／國土比",
+    "coast_to_area_ratio":     "海岸線／國土比 (km/km²)",
 }
 
 @st.dialog("國家比較")
@@ -114,8 +113,12 @@ st.divider()
 # ── 全球排行表 ────────────────────────────────────────────────────────────
 st.subheader("全球排行表")
 
+all_regions = sorted(countries["owid_region"].dropna().unique().tolist())
+sel_region  = st.selectbox("洲別", ["全部"] + all_regions)
+table_base  = countries if sel_region == "全部" else countries[countries["owid_region"] == sel_region]
+
 rank_df = (
-    filtered
+    table_base
     .merge(
         display_df[["Code","country_name"]].rename(columns={"country_name":"_display"}),
         on="Code", how="left",

@@ -1,18 +1,17 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-import numpy as np
 
 if "countries" not in st.session_state:
     st.error("請用 streamlit run app.py 啟動")
     st.stop()
 
 countries  = st.session_state["countries"]
-filtered   = st.session_state["filtered"]
 production = st.session_state["production"]
 fate       = st.session_state["fate"]
 
-st.title("全球概況")
+st.title("海洋塑膠污染儀表板")
+st.caption("SDG 14 ｜ 2019 年資料（Meijer et al.）")
 
 # ── KPI 列 ────────────────────────────────────────────────────────────────
 total_ocean = countries["ocean_plastic_tonnes"].sum()
@@ -22,9 +21,9 @@ prod_2019 = production[production["year"] == 2019]["production_tonnes"].values[0
 prod_2018 = production[production["year"] == 2018]["production_tonnes"].values[0]
 prod_delta = (prod_2019 - prod_2018) / prod_2018 * 100
 
-fate_2019   = fate[fate["year"] == 2019]
-total_waste = fate_2019[["recycled","incinerated","mismanaged","landfilled"]].values.sum()
-mismanaged_rt = fate_2019["mismanaged"].sum() / total_waste * 100 if total_waste > 0 else 0
+fate_world_2019 = fate[(fate["year"] == 2019) & (fate["entity"] == "World")]
+total_waste   = fate_world_2019[["recycled","incinerated","mismanaged","landfilled"]].values.sum()
+mismanaged_rt = fate_world_2019["mismanaged"].sum() / total_waste * 100 if total_waste > 0 else 0
 
 k1, k2, k3, k4 = st.columns(4)
 k1.metric("入海塑膠總量 (2019)",  f"{total_ocean/1e6:.2f} 百萬噸")
@@ -41,6 +40,8 @@ METRICS = {
     "入海機率 (%)":        "ocean_probability_pct",
     "人均管理不當量 (kg)": "mismanaged_per_capita_kg",
 }
+st.subheader("全球概況")
+st.markdown("**海洋塑膠污染集中在哪些國家？**")
 sel_label = st.radio("指標", list(METRICS.keys()), horizontal=True)
 mcol = METRICS[sel_label]
 
@@ -49,54 +50,74 @@ left, right = st.columns([1, 1])
 
 with left:
     st.subheader("世界分布")
-    map_data = filtered.dropna(subset=["latitude", "longitude", mcol]).copy()
+    map_data = countries.dropna(subset=["latitude", "longitude", mcol]).copy()
     max_val = map_data[mcol].max()
     if max_val > 0:
         map_data["_size"] = (map_data[mcol] / max_val * 49000 + 1000).clip(lower=1000)
     else:
         map_data["_size"] = 5000
-    st.map(map_data, latitude="latitude", longitude="longitude", size="_size")
+
+    q33 = map_data[mcol].quantile(0.33)
+    q67 = map_data[mcol].quantile(0.67)
+
+    def _map_color(v):
+        if pd.isna(v) or v == 0:
+            return [160, 160, 160, 80]
+        elif v <= q33:
+            return [65, 182, 196, 160]
+        elif v <= q67:
+            return [255, 165, 0, 200]
+        else:
+            return [215, 25, 28, 220]
+
+    map_data["_color"] = map_data[mcol].apply(_map_color)
+    st.caption(
+        f"顏色三等分（{sel_label}）：🔵 藍綠 ≤ {q33:.2f}　🟠 橙 ≤ {q67:.2f}　🔴 紅 > {q67:.2f}"
+    )
+    st.map(map_data, latitude="latitude", longitude="longitude",
+           size="_size", color="_color")
 
 with right:
     st.subheader("Top 15 國家")
-    top15 = filtered.dropna(subset=[mcol]).nlargest(15, mcol)
+    top15 = countries.dropna(subset=[mcol]).nlargest(15, mcol)
     t_bar, t_tree = st.tabs(["長條圖", "Treemap"])
     with t_bar:
-        # 以選取的中文指標名作為欄位名，讓 y 軸顯示正確
-        bar_df = top15.set_index("country_name")[[mcol]].rename(columns={mcol: sel_label})
-        st.bar_chart(bar_df)
+        bar_df = top15.set_index("country_name")[[mcol]]
+        st.bar_chart(bar_df, sort=f"-{mcol}", horizontal=True,
+                     x_label=sel_label, y_label="國家")
     with t_tree:
-        fig = px.treemap(
-            top15, path=["country_name"], values=mcol,
-            color=mcol, color_continuous_scale="Reds",
-            labels={mcol: sel_label},
+        top15_share = countries.dropna(subset=["share_global_pct"]).nlargest(15, "share_global_pct")
+        fig_tree = px.treemap(
+            top15_share, path=["country_name"], values="share_global_pct",
+            color="share_global_pct", color_continuous_scale="Reds",
+            labels={"share_global_pct": "全球佔比 (%)"},
         )
-        st.plotly_chart(fig, width="stretch")
+        st.caption("面積與顏色 = 全球入海塑膠佔比；不隨上方指標切換")
+        st.plotly_chart(fig_tree, width="stretch")
 
 st.divider()
 
-# ── 趨勢圖 ────────────────────────────────────────────────────────────────
-t_prod, t_fate = st.tabs(["全球塑膠產量 (1950–2019)", "塑膠處理方式 (2000–2019)"])
+# ── 產量 & 廢棄物處理（tabs）─────────────────────────────────────────────
+st.subheader("全球塑膠：產量與廢棄物處理方式")
+st.markdown("**我們處理塑膠的速度跟得上生產速度嗎？**")
+
+t_prod, t_fate = st.tabs(["全球塑膠產量 1950–2019", "廢棄物處理方式 2000–2019"])
 
 with t_prod:
-    st.caption("資料來源：Our World in Data；單位：公噸")
-    prod_chart = production.set_index("year")[["production_tonnes"]].rename(
-        columns={"production_tonnes": "全球塑膠產量 (噸)"}
-    )
-    st.line_chart(prod_chart)
+    st.caption("資料來源：Our World in Data；單位：百萬噸。")
+    prod_chart = production.set_index("year")[["production_tonnes"]] / 1e6
+    prod_chart.columns = ["產量（百萬噸）"]
+    st.line_chart(prod_chart, y_label="百萬噸")
 
 with t_fate:
-    st.caption("資料為地區層級（非國家），僅供背景參考")
-    regions = sorted(fate["entity"].unique().tolist())
-    sel_region = st.selectbox("地區", regions)
-    fate_region = (
-        fate[fate["entity"] == sel_region]
-        .set_index("year")[["recycled","incinerated","mismanaged","landfilled"]]
-        .rename(columns={
-            "recycled":    "回收",
-            "incinerated": "焚化",
-            "mismanaged":  "管理不當",
-            "landfilled":  "掩埋",
-        })
+    FATE_COLS = {"landfilled": "掩埋", "mismanaged": "管理不當",
+                 "incinerated": "焚化", "recycled": "回收"}
+    regions = sorted(fate["entity"].unique())
+    sel_fate_region = st.selectbox(
+        "地區", regions, index=regions.index("World") if "World" in regions else 0
     )
-    st.area_chart(fate_region)
+    fate_sel = fate[(fate["entity"] == sel_fate_region) & (fate["year"] >= 2000)].sort_values("year")
+    fate_chart = fate_sel.set_index("year")[list(FATE_COLS.keys())] / 1e6
+    fate_chart = fate_chart.rename(columns=FATE_COLS)
+    st.caption("堆疊面積 = 廢棄物去向；單位：百萬噸。")
+    st.area_chart(fate_chart, y_label="百萬噸")

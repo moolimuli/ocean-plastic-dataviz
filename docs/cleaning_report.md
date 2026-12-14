@@ -1,4 +1,4 @@
-# 清洗報告 — 2026-12-09
+# 清洗報告 — 2026-12-14
 
 ## 1. 主資料（Meijer et al. 2021，2019 年）
 
@@ -29,11 +29,13 @@
 
   country-centroids.csv：249 列
   缺中心點（4 個）：['ESH', 'HKG', 'MAC', 'TWN']
+  手動補座標（4 個）：['TWN', 'HKG', 'MAC', 'ESH']
+  補座標後仍缺中心點（0 個）：[]
 
 ## 5. 地理分類與異常值標記
 
-  地理分類：{'continental_coastal': 114, 'island': 42, 'landlocked': 7}
-  入海量 = 0 的島國（12 個）：['COM', 'CPV', 'FSM', 'ISL', 'KIR', 'MDV', 'MHL', 'MLT', 'MUS', 'SYC', 'TON', 'WSM']
+  地理分類：{'continental_coastal': 114, 'island': 44, 'landlocked': 5}
+  入海量 = 0 的島國（14 個）：['COM', 'CPV', 'FSM', 'ISL', 'KIR', 'MAF', 'MDV', 'MHL', 'MLT', 'MUS', 'SXM', 'SYC', 'TON', 'WSM']
   入海量 = 0 的所有國家：26 個
 
 ## 6. 衍生欄位
@@ -62,5 +64,4 @@
   gdp_per_capita_2015usd：12 筆缺值
   owid_region：12 筆缺值
   coastline_km：2 筆缺值
-  latitude：4 筆缺值
 
