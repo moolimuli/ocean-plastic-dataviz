@@ -104,6 +104,18 @@ for iso3, name in _MANUAL_NAMES.items():
 log(f"  合併 GDP 後：{len(main)} 列\n")
 
 
+# ── 2b. 人口（OWID，2019 年）──────────────────────────────────────────────
+log("## 2b. 人口（OWID，2019 年）\n")
+
+pop = read_owid_2019("population.csv", "population_2019")
+log(f"  population.csv 2019：{len(pop)} 筆（排除彙總列後）")
+
+main = main.merge(pop, on="Code", how="left")
+missing_pop = main.loc[main["population_2019"].isna(), "Code"].tolist()
+log(f"  缺人口的國家（{len(missing_pop)} 個）：{missing_pop}")
+log(f"  合併人口後：{len(main)} 列\n")
+
+
 # ── 3. 海岸線（CIA Factbook）─────────────────────────────────────────────
 log("## 3. 海岸線（CIA Factbook）\n")
 
@@ -215,6 +227,19 @@ for col, rank_col in [
 ]:
     main[rank_col] = main[col].rank(ascending=False, method="min", na_option="bottom").astype("Int64")
 
+# 全球百分位（0–100，A4 規模分析用）
+for col, pct_col in [
+    ("population_2019",         "pctrank_population"),
+    ("mismanaged_per_capita_kg","pctrank_mismanaged_per_capita"),
+    ("ocean_probability_pct",   "pctrank_ocean_probability"),
+]:
+    main[pct_col] = (main[col].rank(pct=True, na_option="bottom") * 100).round(1)
+
+# 管理不當塑膠總量（人均 kg × 人口 → 噸）
+main["total_mismanaged_tonnes"] = (
+    main["mismanaged_per_capita_kg"] / 1000 * main["population_2019"]
+)
+
 # 四象限（切點：中位數）
 x_med = main["mismanaged_per_capita_kg"].median()
 y_med = main["ocean_probability_pct"].median()
@@ -259,6 +284,9 @@ COL_ORDER = [
     "rank_ocean_plastic", "rank_mismanaged_per_capita",
     "rank_ocean_probability", "rank_share_global",
     "quadrant",
+    # A4 規模
+    "population_2019", "total_mismanaged_tonnes",
+    "pctrank_population", "pctrank_mismanaged_per_capita", "pctrank_ocean_probability",
 ]
 # 只保留確實存在的欄位（防止未來資料變動）
 out_cols = [c for c in COL_ORDER if c in main.columns]
