@@ -80,7 +80,7 @@ with left:
 with right:
     st.subheader("Top 15 國家")
     top15 = countries.dropna(subset=[mcol]).nlargest(15, mcol)
-    t_bar, t_tree = st.tabs(["長條圖", "Treemap"])
+    t_bar, t_tree, t_hist = st.tabs(["長條圖", "Treemap", "分布直方圖"])
     with t_bar:
         bar_df = top15.set_index("country_name")[[mcol]]
         st.bar_chart(bar_df, sort=f"-{mcol}", horizontal=True,
@@ -94,6 +94,29 @@ with right:
         )
         st.caption("面積與顏色 = 全球入海塑膠佔比；不隨上方指標切換")
         st.plotly_chart(fig_tree, width="stretch")
+    with t_hist:
+        hist_base = (
+            countries
+            .dropna(subset=["ocean_plastic_tonnes"])
+            .query("ocean_plastic_tonnes > 0")
+            .copy()
+        )
+        _bins   = [0, 10, 100, 1_000, 10_000, 100_000, 1_000_000]
+        _labels = ["0–10", "10–100", "100–1K", "1K–10K", "10K–100K", "> 100K"]
+        hist_base["bin"] = pd.cut(
+            hist_base["ocean_plastic_tonnes"], bins=_bins,
+            labels=_labels, include_lowest=True,
+        )
+        counts = hist_base["bin"].value_counts().sort_index().rename("國家數")
+        st.caption(
+            f"入海量 > 0 的 {len(hist_base)} 個國家（排除 0 值與缺值）；"
+            "峰值在 100–1,000 噸，> 10 萬噸僅 2 國（菲律賓、馬來西亞），呈長尾分布。"
+        )
+        st.bar_chart(
+            pd.DataFrame(counts),
+            x_label="入海量（噸）",
+            y_label="國家數",
+        )
 
 st.divider()
 
