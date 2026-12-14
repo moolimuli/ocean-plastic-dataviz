@@ -26,9 +26,9 @@ total_waste   = fate_world_2019[["recycled","incinerated","mismanaged","landfill
 mismanaged_rt = fate_world_2019["mismanaged"].sum() / total_waste * 100 if total_waste > 0 else 0
 
 k1, k2, k3, k4 = st.columns(4)
-k1.metric("全球入海塑膠總量 (2019)", f"{total_ocean/1e6:.2f} 百萬噸")
+k1.metric("全球入海塑膠總量（2019）", f"{total_ocean/1e6:.2f} 百萬噸")
 k2.metric("全球前 10 國佔比",        f"{top10_share:.1f}%")
-k3.metric("全球塑膠產量 (2019)",     f"{prod_2019/1e6:.0f} 百萬噸",
+k3.metric("全球塑膠產量（2019）",    f"{prod_2019/1e6:.0f} 百萬噸",
           delta=f"1950 年以來成長 {prod_mult:.0f} 倍",
           delta_color="off")
 k4.metric("全球管理不當比例",        f"{mismanaged_rt:.1f}%")
@@ -37,9 +37,9 @@ st.divider()
 
 # ── 指標切換 ──────────────────────────────────────────────────────────────
 METRICS = {
-    "全球佔比 (%)":        "share_global_pct",
-    "入海機率 (%)":        "ocean_probability_pct",
-    "人均管理不當量 (kg)": "mismanaged_per_capita_kg",
+    "全球佔比（%）":        "share_global_pct",
+    "入海機率（%）":        "ocean_probability_pct",
+    "人均管理不當量（kg）": "mismanaged_per_capita_kg",
 }
 st.subheader("全球概況")
 st.markdown("**海洋塑膠污染集中在哪些國家？**")
@@ -100,7 +100,7 @@ with right:
         fig_tree = px.treemap(
             treemap_df, path=["country_name"], values="share_global_pct",
             color="share_global_pct", color_continuous_scale="Reds",
-            labels={"share_global_pct": "全球佔比 (%)"},
+            labels={"share_global_pct": "全球佔比（%）"},
         )
         st.caption(
             f"面積與顏色 = 全球入海塑膠佔比；"
