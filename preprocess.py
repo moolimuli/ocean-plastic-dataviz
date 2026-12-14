@@ -86,8 +86,8 @@ gdp_2019.columns = ["country_name", "Code", "gdp_per_capita_2015usd", "owid_regi
 log(f"  gdp-per-capita-worldbank.csv 2019：{len(gdp_2019)} 筆")
 
 main = main.merge(gdp_2019, on="Code", how="left")
-missing_gdp = main.loc[main["gdp_per_capita_2015usd"].isna(), "Code"].tolist()
-log(f"  缺 GDP 的國家（{len(missing_gdp)} 個）：{missing_gdp}")
+missing_region = main.loc[main["owid_region"].isna(), "Code"].tolist()
+log(f"  缺洲別（owid_region）的國家（{len(missing_region)} 個）：{missing_region}")
 
 # country_name 補上（部分國家無 2019 GDP，從所有年份取一個不重複的名稱）
 all_names = (gdp_raw[["Entity", "Code"]].drop_duplicates(subset=["Code"])
@@ -114,60 +114,6 @@ main = main.merge(pop, on="Code", how="left")
 missing_pop = main.loc[main["population_2019"].isna(), "Code"].tolist()
 log(f"  缺人口的國家（{len(missing_pop)} 個）：{missing_pop}")
 log(f"  合併人口後：{len(main)} 列\n")
-
-
-# ── 2c. World Bank 所得分組（2019 年）────────────────────────────────────
-log("## 2c. World Bank 所得分組（2019 年）\n")
-
-income_raw = pd.read_csv(RAW / "world-bank-income-groups.csv")
-income_2019 = income_raw[income_raw["Year"] == 2019].copy()
-income_2019 = income_2019[~income_2019["Code"].fillna("").str.startswith("OWID_")]
-income_2019 = income_2019.dropna(subset=["Code"])
-
-_WB_INCOME_ZH = {
-    "Low-income countries":          "低所得",
-    "Lower-middle-income countries": "中低所得",
-    "Upper-middle-income countries": "中高所得",
-    "High-income countries":         "高所得",
-}
-income_2019 = income_2019.copy()
-income_2019["wb_income_group"] = income_2019.iloc[:, -1].map(_WB_INCOME_ZH)
-income_2019 = income_2019[["Code", "wb_income_group"]]
-
-log(f"  world-bank-income-groups.csv 2019：{len(income_2019)} 筆")
-main = main.merge(income_2019, on="Code", how="left")
-missing_income = main.loc[main["wb_income_group"].isna(), "Code"].tolist()
-log(f"  缺所得分組的國家（{len(missing_income)} 個）：{missing_income}")
-log(f"  各分組國家數：{main['wb_income_group'].value_counts().to_dict()}")
-log(f"  合併所得分組後：{len(main)} 列\n")
-
-
-# ── 3. 海岸線（CIA Factbook）─────────────────────────────────────────────
-log("## 3. 海岸線（CIA Factbook）\n")
-
-coast_raw = pd.read_csv(RAW / "coastlines.csv", keep_default_na=False, na_values=[""])
-log(f"  coastlines.csv：{len(coast_raw)} 列")
-
-coast_raw["Code"] = coast_raw["iso2"].apply(iso2_to_iso3)
-
-# 名稱 fallback：iso2 為空但能用國名對到 ISO3
-_NAME_TO_ISO3 = {"Namibia": "NAM", "West Bank": "PSE"}
-mask = coast_raw["Code"].isna()
-coast_raw.loc[mask, "Code"] = coast_raw.loc[mask, "country"].map(_NAME_TO_ISO3)
-
-failed_coast = coast_raw[coast_raw["Code"].isna()]["country"].tolist()
-log(f"  最終無法對應 ISO3（{len(failed_coast)} 個）：{failed_coast}")
-
-# EU-27 等非國家列（iso2 為空或轉不到 ISO3）→ 排除
-coast = (coast_raw.dropna(subset=["Code"])
-         [["Code", "coastline_wf", "coast_to_area_wf"]]
-         .rename(columns={"coastline_wf": "coastline_km",
-                           "coast_to_area_wf": "coast_to_area_ratio"})
-         .drop_duplicates(subset=["Code"]))
-
-main = main.merge(coast, on="Code", how="left")
-missing_coast = main.loc[main["coastline_km"].isna(), "Code"].tolist()
-log(f"  合併後缺海岸線（{len(missing_coast)} 個）：{missing_coast}\n")
 
 
 # ── 4. 國家中心點座標 ─────────────────────────────────────────────────────
@@ -204,35 +150,9 @@ log(f"  手動補座標（{len(_manual_added)} 個）：{_manual_added}")
 missing_cent_after = main.loc[main["latitude"].isna(), "Code"].tolist()
 log(f"  補座標後仍缺中心點（{len(missing_cent_after)} 個）：{missing_cent_after}\n")
 
-
-# ── 5. 地理分類 & 異常值標記 ──────────────────────────────────────────────
-log("## 5. 地理分類與異常值標記\n")
-
-# 內陸國：CIA 海岸線明確為 0（NaN = 無資料，不視為內陸）
-main["is_landlocked"] = (main["coastline_km"] == 0) & main["coastline_km"].notna()
-# 島國清單（UN SIDS + 其他公認島國）
-ISLAND_ISO3 = {
-    "ATG","BHS","BRB","CPV","COM","CUB","DMA","DOM","FJI","GRD",
-    "HTI","JAM","KIR","LCA","MDG","MDV","MHL","MLT","MUS","FSM",
-    "NRU","NZL","PLW","PNG","PHL","KNA","WSM","STP","SYC","SGP",
-    "SLB","TLS","TON","TTO","TUV","VUT","VCT","CYP","ISL","IDN",
-    "JPN","GBR","IRL","TWN","LKA","BRN","TMP","COK","NIU",
-    "MAF","SXM",  # 法屬聖馬丁、荷屬聖馬丁：缺海岸線資料，明確歸為島國
-}
-
-main["is_island"] = main["Code"].isin(ISLAND_ISO3)
-main["geo_type"] = "continental_coastal"
-main.loc[main["is_landlocked"], "geo_type"] = "landlocked"
-main.loc[main["is_island"],     "geo_type"] = "island"
-
-counts = main["geo_type"].value_counts()
-log(f"  地理分類：{counts.to_dict()}")
-
-# 入海量為 0 的島國（異常：島國卻無入海量，簡報需說明）
-main["flag_zero_island"] = (main["ocean_plastic_tonnes"].fillna(0) == 0) & main["is_island"]
-zero_island = main.loc[main["flag_zero_island"], "Code"].tolist()
-log(f"  入海量 = 0 的島國（{len(zero_island)} 個）：{zero_island}")
-log(f"  入海量 = 0 的所有國家：{(main['ocean_plastic_tonnes'].fillna(0) == 0).sum()} 個\n")
+# 入海量 = 0 的國家統計（供簡報說明）
+n_zero = (main["ocean_plastic_tonnes"].fillna(0) == 0).sum()
+log(f"## 5. 入海量為 0 的國家：{n_zero} 個\n")
 
 
 # ── 6. 衍生欄位 ──────────────────────────────────────────────────────────
@@ -241,8 +161,6 @@ log("## 6. 衍生欄位\n")
 # log1p（所有數值欄都可能含 0）
 main["log_ocean_plastic"]        = np.log1p(main["ocean_plastic_tonnes"])
 main["log_mismanaged_per_capita"] = np.log1p(main["mismanaged_per_capita_kg"])
-main["log_gdp_per_capita"]        = np.log1p(main["gdp_per_capita_2015usd"])
-main["log_coast_to_area"]         = np.log1p(main["coast_to_area_ratio"])
 
 # 全球排名（由大到小）
 for col, rank_col in [
@@ -299,14 +217,8 @@ COL_ORDER = [
     # 主要指標
     "ocean_plastic_tonnes", "share_global_pct",
     "mismanaged_per_capita_kg", "ocean_probability_pct",
-    # 補充
-    "gdp_per_capita_2015usd", "wb_income_group",
-    "coastline_km", "coast_to_area_ratio",
-    # 分類 & 旗標
-    "geo_type", "is_island", "is_landlocked", "flag_zero_island",
     # 衍生
     "log_ocean_plastic", "log_mismanaged_per_capita",
-    "log_gdp_per_capita", "log_coast_to_area",
     "rank_ocean_plastic", "rank_mismanaged_per_capita",
     "rank_ocean_probability", "rank_share_global",
     "quadrant",
@@ -338,8 +250,7 @@ log("\n## 8. 缺值統計（countries_2019.csv）\n")
 key_cols = [
     "ocean_plastic_tonnes", "share_global_pct",
     "mismanaged_per_capita_kg", "ocean_probability_pct",
-    "gdp_per_capita_2015usd", "owid_region",
-    "coastline_km", "latitude",
+    "owid_region", "latitude",
 ]
 for col in key_cols:
     n = main[col].isna().sum()

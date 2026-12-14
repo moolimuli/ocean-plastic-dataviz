@@ -7,12 +7,6 @@ if "countries" not in st.session_state:
 
 countries = st.session_state["countries"]
 
-GEO_TYPE_ZH = {
-    "landlocked":         "內陸國",
-    "island":             "島國",
-    "continental_coastal":"大陸沿海國",
-}
-
 st.title("成因分析")
 
 # ── 規模分析：三因素百分位 ────────────────────────────────────────────────
@@ -69,7 +63,8 @@ zero_note = f"排除 {n_zero_prob} 個入海機率為 0 的國家；" if n_zero_
 st.caption(
     f"{zero_note}右上象限「雙高」37 國佔全球入海量 58.3%；"
     f"管理失能中位數 {med_x:.1f} kg、入海機率中位數 {med_y:.2f}%；"
-    "點大小 = log(入海量)；入海機率是國家平均值，未依垃圾位置加權（見 Q&A）。"
+    "點大小 = log(入海量)；入海機率是國家平均值，未依垃圾位置加權（見 Q&A）；"
+    "x 軸人均管理不當量約一半國家由 GDP 推算（Lebreton & Andrady 2019），部分反映所得水準，不完全是實際管理狀況。"
 )
 fig_h2 = px.scatter(
     quad_plot,
@@ -119,62 +114,3 @@ for text, px_pos, py_pos, xanchor, yanchor in [
     )
 fig_h2.update_layout(legend_title_text="象限")
 st.plotly_chart(fig_h2, width="stretch")
-
-st.divider()
-
-# ── H3 所得分組 × 管理失能 ───────────────────────────────────────────────
-st.subheader("H3　所得分組 × 管理失能")
-st.markdown("**越有錢的國家，廢棄物管理越好嗎？**")
-st.caption(
-    "資料來源：World Bank 官方所得分組（2019 年）。"
-    "高所得中位數（0.46 kg）遠低於其他三組（約 10 kg），倒 U 型假設不成立；"
-    "低、中低、中高所得的中位數差距有限，高所得後才出現跳躍式下降。"
-)
-
-INCOME_ORDER = ["低所得", "中低所得", "中高所得", "高所得"]
-wb_valid = (
-    countries
-    .dropna(subset=["wb_income_group", "mismanaged_per_capita_kg"])
-    .copy()
-)
-wb_valid["_y"] = wb_valid["mismanaged_per_capita_kg"].clip(lower=0.001)
-n_map = wb_valid.groupby("wb_income_group").size()
-wb_valid["所得分組"] = wb_valid["wb_income_group"].apply(
-    lambda g: f"{g}<br>(n={n_map[g]})"
-)
-order_with_n = [f"{g}<br>(n={n_map.get(g, 0)})" for g in INCOME_ORDER]
-
-fig_h3 = px.box(
-    wb_valid, x="所得分組", y="_y",
-    log_y=True,
-    labels={"_y": "人均管理不當量 (kg，log scale)", "所得分組": "所得組別"},
-    category_orders={"所得分組": order_with_n},
-    height=460,
-)
-fig_h3.update_layout(showlegend=False)
-st.plotly_chart(fig_h3, width="stretch")
-
-st.divider()
-
-# ── H5 海岸線密度 × 入海機率 ─────────────────────────────────────────────
-st.subheader("H5　地理位置 × 入海機率")
-st.markdown("**島國比大陸沿海國更容易讓塑膠流入海洋嗎？**")
-st.caption("島國入海機率中位數（3.5%）約為大陸沿海國（0.36%）的 10 倍；內陸國不納入比較。")
-
-box_coast = (
-    countries
-    .dropna(subset=["ocean_probability_pct", "geo_type"])
-    .query("geo_type != 'landlocked'")
-    .copy()
-)
-box_coast["地理分類"] = box_coast["geo_type"].map(GEO_TYPE_ZH)
-box_coast["_y"] = box_coast["ocean_probability_pct"].clip(lower=0.001)
-fig_h5 = px.box(
-    box_coast, x="地理分類", y="_y",
-    color="地理分類",
-    log_y=True,
-    labels={"_y": "入海機率 (%, log scale)"},
-    category_orders={"地理分類": ["大陸沿海國", "島國"]},
-)
-fig_h5.update_layout(showlegend=False)
-st.plotly_chart(fig_h5, width="stretch")
