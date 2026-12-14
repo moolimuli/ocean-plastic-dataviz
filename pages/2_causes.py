@@ -100,8 +100,8 @@ fig_h2 = px.scatter(
     color_discrete_map=color_map,
     category_orders={"_group": list(color_map.keys())},
     labels={
-        "mismanaged_per_capita_kg": "人均管理不當量 (kg，log scale)",
-        "ocean_probability_pct":    "入海機率 (%, log scale)",
+        "mismanaged_per_capita_kg": "人均管理不當量（kg，log scale）",
+        "ocean_probability_pct":    "入海機率（%，log scale）",
         "_group":                   legend_title,
         "_size":                    "log(入海塑膠量)",
     },
