@@ -7,13 +7,6 @@ if "countries" not in st.session_state:
 
 countries = st.session_state["countries"]
 
-GEO_TYPE_ZH = {
-    "landlocked":         "內陸國",
-    "island":             "島國",
-    "continental_coastal":"大陸沿海國",
-}
-
-# 部分國家在 World Bank GDP 檔無名稱，直接用 Code 當 country_name，補上顯示名稱
 DISPLAY_NAME_OVERRIDE = {
     "TWN": "Taiwan",
     "HKG": "Hong Kong",
@@ -36,6 +29,7 @@ default_idx = next(
 sel_country = st.selectbox("選擇國家", all_names, index=default_idx)
 
 row = display_df[display_df["country_name"] == sel_country].iloc[0]
+st.session_state["selected_country_code"] = row["Code"]
 
 st.divider()
 
@@ -62,51 +56,11 @@ c3.metric("人均管理不當量", fmt(row["mismanaged_per_capita_kg"], " kg"),
 c4.metric("入海機率",       fmt(row["ocean_probability_pct"], "%"),
           delta=rank_label(row["rank_ocean_probability"]), delta_color="off")
 
-c5, c6, c7, c8 = st.columns(4)
-c5.metric("人均 GDP",        fmt(row["gdp_per_capita_2015usd"], " USD", 0))
-c6.metric("海岸線（CIA）",   fmt(row["coastline_km"], " km", 0))
-c7.metric("海岸線／國土比",  fmt(row["coast_to_area_ratio"], " km/km²", 4))
-c8.metric("地理分類",        GEO_TYPE_ZH.get(row["geo_type"], "無資料")
-                             if pd.notna(row["geo_type"]) else "無資料")
-
-# ── 與中位數比較 dialog ───────────────────────────────────────────────────
-COMPARE_COLS = {
-    "ocean_plastic_tonnes":    "入海塑膠量 (噸)",
-    "mismanaged_per_capita_kg":"人均管理不當量 (kg)",
-    "ocean_probability_pct":   "入海機率 (%)",
-    "gdp_per_capita_2015usd":  "人均 GDP (USD)",
-    "coastline_km":            "海岸線 (km)",
-    "coast_to_area_ratio":     "海岸線／國土比 (km/km²)",
-}
-
-@st.dialog("國家比較")
-def show_comparison():
-    global_med = countries[list(COMPARE_COLS.keys())].median()
-    region = row.get("owid_region")
-
-    rows = {sel_country: [row[c] for c in COMPARE_COLS.keys()]}
-    rows["全球中位數"] = global_med.values.tolist()
-
-    if pd.notna(region):
-        region_med = countries[countries["owid_region"] == region][
-            list(COMPARE_COLS.keys())
-        ].median()
-        rows[f"{region} 中位數"] = region_med.values.tolist()
-
-    cmp_df = pd.DataFrame(rows, index=list(COMPARE_COLS.values()))
-
-    def _fmt(v):
-        try:
-            return "無資料" if pd.isna(v) else f"{v:,.2f}"
-        except Exception:
-            return "無資料"
-
-    # style.format 不對 None 呼叫 formatter，改用 map 先轉字串
-    str_df = cmp_df.apply(lambda col: col.map(_fmt))
-    st.dataframe(str_df, width="stretch")
-
-if st.button("與中位數比較"):
-    show_comparison()
+c5, c6 = st.columns(2)
+pop_val = row.get("population_2019")
+c5.metric("人口（2019）", fmt(pop_val, " 人", 0) if not pd.isna(pop_val) else "無資料")
+quadrant_val = row.get("quadrant")
+c6.metric("H2 象限", quadrant_val if pd.notna(quadrant_val) else "無資料")
 
 st.divider()
 
