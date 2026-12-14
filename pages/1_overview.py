@@ -148,11 +148,23 @@ with t_fate:
     FATE_COLS = {"landfilled": "掩埋", "mismanaged": "管理不當",
                  "incinerated": "焚化", "recycled": "回收"}
     regions = sorted(fate["entity"].unique())
-    sel_fate_region = st.selectbox(
-        "地區", regions, index=regions.index("World") if "World" in regions else 0
-    )
-    fate_sel = fate[(fate["entity"] == sel_fate_region) & (fate["year"] >= 2000)].sort_values("year")
-    fate_chart = fate_sel.set_index("year")[list(FATE_COLS.keys())] / 1e6
-    fate_chart = fate_chart.rename(columns=FATE_COLS)
-    st.caption("堆疊面積 = 廢棄物去向；單位：百萬噸。")
-    st.area_chart(fate_chart, y_label="百萬噸")
+    col_rgn, col_view = st.columns([3, 1])
+    with col_rgn:
+        sel_fate_region = st.selectbox(
+            "地區", regions, index=regions.index("World") if "World" in regions else 0
+        )
+    with col_view:
+        view_mode = st.radio("單位", ["噸數", "比例"], horizontal=True)
+
+    fate_sel  = fate[(fate["entity"] == sel_fate_region) & (fate["year"] >= 2000)].sort_values("year")
+    fate_abs  = fate_sel.set_index("year")[list(FATE_COLS.keys())]
+
+    if view_mode == "噸數":
+        fate_chart = (fate_abs / 1e6).rename(columns=FATE_COLS)
+        st.caption("堆疊面積 = 廢棄物去向；單位：百萬噸。")
+        st.area_chart(fate_chart, y_label="百萬噸")
+    else:
+        row_total  = fate_abs.sum(axis=1)
+        fate_pct   = (fate_abs.div(row_total, axis=0) * 100).rename(columns=FATE_COLS)
+        st.caption("堆疊面積 = 廢棄物去向佔比（%）；由同份資料各年加總換算。")
+        st.area_chart(fate_pct, y_label="%")
