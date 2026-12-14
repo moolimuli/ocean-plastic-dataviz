@@ -57,12 +57,11 @@ quad_plot   = quad_df[quad_df["ocean_probability_pct"] > 0].copy()
 
 med_x = quad_df["mismanaged_per_capita_kg"].median()
 med_y = quad_df["ocean_probability_pct"].median()
-x_cap = quad_df["mismanaged_per_capita_kg"].quantile(0.97)
 
 zero_note = f"排除 {n_zero_prob} 個入海機率為 0 的國家；" if n_zero_prob > 0 else ""
 st.caption(
     f"{zero_note}右上象限「雙高」37 國佔全球入海量 58.3%；"
-    f"管理失能中位數 {med_x:.1f} kg、入海機率中位數 {med_y:.2f}%；"
+    f"兩軸均為 log scale，切點線 = 中位數（管理失能 {med_x:.1f} kg、入海機率 {med_y:.2f}%）；"
     "點大小 = log(入海量)；入海機率是國家平均值，未依垃圾位置加權（見 Q&A）；"
     "x 軸人均管理不當量約一半國家由 GDP 推算（Lebreton & Andrady 2019），部分反映所得水準，不完全是實際管理狀況。"
 )
@@ -74,8 +73,8 @@ fig_h2 = px.scatter(
     color="quadrant",
     hover_name="country_name",
     size_max=55,
+    log_x=True,
     log_y=True,
-    range_x=[0, x_cap],
     color_discrete_map={
         "高管理失能×高入海機率": "#e63946",
         "高管理失能×低入海機率": "#999999",
@@ -83,7 +82,7 @@ fig_h2 = px.scatter(
         "低管理失能×低入海機率": "#cccccc",
     },
     labels={
-        "mismanaged_per_capita_kg": "人均管理不當量 (kg)",
+        "mismanaged_per_capita_kg": "人均管理不當量 (kg，log scale)",
         "ocean_probability_pct":    "入海機率 (%, log scale)",
         "quadrant":                 "象限",
         "_size":                    "log(入海塑膠量)",
