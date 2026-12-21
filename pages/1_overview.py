@@ -61,7 +61,7 @@ with st.container(border=True):
         )
         max_val = map_data[mcol].max()
 
-        map_data["_size"] = (map_data[mcol] / max_val).pow(0.5) * 50000
+        map_data["_size"] = (map_data[mcol] / max_val).pow(0.5) * 700000 + 100000
 
         def _map_color(v):
             norm = (v / max_val) ** 0.5
@@ -176,6 +176,7 @@ with t_fate:
 
     fate_sel = fate[(fate["entity"] == sel_fate_region) & (fate["year"] >= 2000)].sort_values("year")
     fate_abs = fate_sel.set_index("year")[list(FATE_COLS.keys())]
+    fate_abs.index = fate_abs.index.astype(str)
 
     if view_mode == "噸數":
         fate_chart = (fate_abs / 1e6).rename(columns=FATE_COLS)
