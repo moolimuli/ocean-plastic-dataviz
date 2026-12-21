@@ -1,5 +1,6 @@
 import streamlit as st
 import pandas as pd
+import plotly.express as px
 
 if "countries" not in st.session_state:
     st.error("請用 streamlit run app.py 啟動")
@@ -60,7 +61,95 @@ c5, c6 = st.columns(2)
 pop_val = row.get("population_2019")
 c5.metric("人口（2019）", fmt(pop_val, " 人", 0) if not pd.isna(pop_val) else "無資料")
 quadrant_val = row.get("quadrant")
-c6.metric("H2 象限", quadrant_val if pd.notna(quadrant_val) else "無資料")
+c6.metric("象限", quadrant_val if pd.notna(quadrant_val) else "無資料")
+
+st.divider()
+
+# ── 散點圖：這個國家在全球的位置 ──────────────────────────────────────────
+st.subheader("這個國家在全球的位置")
+
+quad_df = countries.dropna(
+    subset=["mismanaged_per_capita_kg", "ocean_probability_pct", "quadrant"]
+).copy()
+quad_df["_size"] = quad_df["log_ocean_plastic"].fillna(0).clip(lower=2.0)
+
+n_zero_prob = (quad_df["ocean_probability_pct"] == 0).sum()
+quad_plot   = quad_df[quad_df["ocean_probability_pct"] > 0].copy()
+
+med_x = quad_df["mismanaged_per_capita_kg"].median()
+med_y = quad_df["ocean_probability_pct"].median()
+
+sel_code = row["Code"]
+sel_name = None
+if sel_code in quad_plot["Code"].values:
+    sel_name = quad_plot[quad_plot["Code"] == sel_code]["country_name"].values[0]
+
+if sel_name:
+    quad_plot["_group"] = quad_plot["Code"].apply(
+        lambda c: sel_name if c == sel_code else "其他國家"
+    )
+    color_map    = {sel_name: "#e63946", "其他國家": "#dddddd"}
+    legend_title = "選取國家"
+else:
+    quad_plot["_group"] = quad_plot["quadrant"]
+    color_map = {
+        "高管理失能×高入海機率": "#e63946",
+        "高管理失能×低入海機率": "#999999",
+        "低管理失能×高入海機率": "#aaaaaa",
+        "低管理失能×低入海機率": "#cccccc",
+    }
+    legend_title = "象限"
+
+zero_note = f"排除 {n_zero_prob} 個入海機率為 0 的國家；" if n_zero_prob > 0 else ""
+st.caption(
+    f"{zero_note}"
+    "右上象限「雙高」37 國佔全球入海量 58.3%；兩軸 log scale，切點線 = 中位數；"
+    "入海機率為國家平均（未加權）、人均管理不當量約半數由 GDP 推算（Lebreton & Andrady 2019）。"
+)
+fig_h2 = px.scatter(
+    quad_plot,
+    x="mismanaged_per_capita_kg",
+    y="ocean_probability_pct",
+    size="_size",
+    color="_group",
+    hover_name="country_name",
+    size_max=55,
+    log_x=True,
+    log_y=True,
+    color_discrete_map=color_map,
+    category_orders={"_group": list(color_map.keys())},
+    labels={
+        "mismanaged_per_capita_kg": "人均管理不當量（kg，log scale）",
+        "ocean_probability_pct":    "入海機率（%，log scale）",
+        "_group":                   legend_title,
+        "_size":                    "log(入海塑膠量)",
+    },
+    height=560,
+)
+fig_h2.add_vline(
+    x=med_x, line_dash="dash", line_color="gray",
+    annotation_text=f"管理失能中位數 {med_x:.1f} kg",
+    annotation_position="top right",
+)
+fig_h2.add_hline(
+    y=med_y, line_dash="dash", line_color="gray",
+    annotation_text=f"入海機率中位數 {med_y:.2f}%",
+    annotation_position="bottom left",
+)
+for text, px_pos, py_pos, xanchor, yanchor in [
+    ("高管理失能×高入海機率", 0.97, 0.97, "right", "top"),
+    ("低管理失能×高入海機率", 0.03, 0.97, "left",  "top"),
+    ("高管理失能×低入海機率", 0.97, 0.03, "right", "bottom"),
+    ("低管理失能×低入海機率", 0.03, 0.03, "left",  "bottom"),
+]:
+    fig_h2.add_annotation(
+        text=text, xref="paper", yref="paper",
+        x=px_pos, y=py_pos, xanchor=xanchor, yanchor=yanchor,
+        showarrow=False, font=dict(size=11, color="gray"),
+        bgcolor="rgba(255,255,255,0.75)", borderpad=4,
+    )
+fig_h2.update_layout(legend_title_text=legend_title)
+st.plotly_chart(fig_h2, width="stretch")
 
 st.divider()
 
