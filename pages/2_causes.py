@@ -53,16 +53,44 @@ with col_chart:
         f"前 10 大排放國中，{n_top10pct_pop} 國人口在全球前 10%；"
         "長條＝全球百分位（0–100）。"
     )
-    st.bar_chart(
-        top10_chart,
-        horizontal=True,
-        sort=False,
-        stack=False,
-        color=["#0077BB", "#EE7733"],
-        x_label="全球百分位（0–100）",
-        y_label="國家（依入海量由大到小）",
+    chart_melt = (
+        top10_raw[["label", "pctrank_mismanaged_per_capita", "pctrank_ocean_probability"]]
+        .rename(columns={
+            "pctrank_mismanaged_per_capita": "人均管理不當量",
+            "pctrank_ocean_probability":     "入海機率",
+        })
+        .melt(id_vars="label", var_name="指標", value_name="全球百分位")
+    )
+    # 升序排列讓 Nigeria（入海量最小）先出現 → Plotly 預設放最底
+    # Philippines（最大）最後出現 → 自動在最頂
+    chart_melt = (
+        top10_raw
+        .sort_values("ocean_plastic_tonnes", ascending=True)
+        [["label", "pctrank_mismanaged_per_capita", "pctrank_ocean_probability"]]
+        .rename(columns={
+            "pctrank_mismanaged_per_capita": "人均管理不當量",
+            "pctrank_ocean_probability":     "入海機率",
+        })
+        .melt(id_vars="label", var_name="指標", value_name="全球百分位")
+    )
+    fig_bar = px.bar(
+        chart_melt,
+        x="全球百分位",
+        y="label",
+        color="指標",
+        orientation="h",
+        barmode="group",
+        color_discrete_map={"人均管理不當量": "#0077BB", "入海機率": "#EE7733"},
+        category_orders={"指標": ["人均管理不當量", "入海機率"]},
         height=420,
     )
+    fig_bar.update_layout(
+        yaxis={"title": ""},
+        xaxis={"title": "全球百分位（0–100）"},
+        margin=dict(l=230, r=20, t=10, b=40),
+        legend={"title": ""},
+    )
+    st.plotly_chart(fig_bar, width="stretch")
 
 with col_note:
     cats = {
