@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 
 if "countries" not in st.session_state:
     st.error("請用 streamlit run app.py 啟動")
@@ -136,35 +137,52 @@ st.divider()
 st.subheader("全球塑膠：產量與廢棄物處理方式")
 st.markdown("**我們處理塑膠的速度跟得上生產速度嗎？**")
 
-t_prod, t_fate = st.tabs(["全球塑膠產量 1950–2019", "廢棄物處理方式 2000–2019"])
+FATE_COLS = {"landfilled": "掩埋", "mismanaged": "管理不當",
+             "incinerated": "焚化", "recycled": "回收"}
 
-with t_prod:
-    st.caption("資料來源：Our World in Data；單位：百萬噸。")
-    prod_chart = production.set_index("year")[["production_tonnes"]] / 1e6
-    prod_chart.columns = ["產量（百萬噸）"]
-    st.line_chart(prod_chart, y_label="百萬噸")
+t_combined, t_fate = st.tabs(["全球：產量 vs 處理", "各地區處理方式"])
+
+with t_combined:
+    fate_world = (
+        fate[(fate["entity"] == "World") & fate["year"].between(2000, 2019)]
+        .sort_values("year")
+    )
+    prod_world = (
+        production[(production["entity"] == "World") & production["year"].between(2000, 2019)]
+        .sort_values("year")
+    )
+    fig_comb = go.Figure()
+    for col, label in FATE_COLS.items():
+        fig_comb.add_trace(go.Scatter(
+            x=fate_world["year"], y=fate_world[col] / 1e6,
+            name=label, stackgroup="waste", mode="none",
+        ))
+    fig_comb.add_trace(go.Scatter(
+        x=prod_world["year"], y=prod_world["production_tonnes"] / 1e6,
+        name="塑膠產量", mode="lines",
+        line=dict(color="black", width=2),
+    ))
+    fig_comb.update_layout(yaxis_title="百萬噸", xaxis_title="年份", legend_title="")
+    st.caption("廢棄物量低於產量，因部分塑膠製品使用多年後才成為廢棄物。")
+    st.plotly_chart(fig_comb, width="stretch")
 
 with t_fate:
-    FATE_COLS = {"landfilled": "掩埋", "mismanaged": "管理不當",
-                 "incinerated": "焚化", "recycled": "回收"}
-    regions = sorted(fate["entity"].unique())
+    regions = sorted(r for r in fate["entity"].unique() if r != "World")
     col_rgn, col_view = st.columns([3, 1])
     with col_rgn:
-        sel_fate_region = st.selectbox(
-            "地區", regions, index=regions.index("World") if "World" in regions else 0
-        )
+        sel_fate_region = st.selectbox("地區", regions)
     with col_view:
         view_mode = st.radio("單位", ["噸數", "比例"], horizontal=True)
 
-    fate_sel  = fate[(fate["entity"] == sel_fate_region) & (fate["year"] >= 2000)].sort_values("year")
-    fate_abs  = fate_sel.set_index("year")[list(FATE_COLS.keys())]
+    fate_sel = fate[(fate["entity"] == sel_fate_region) & (fate["year"] >= 2000)].sort_values("year")
+    fate_abs = fate_sel.set_index("year")[list(FATE_COLS.keys())]
 
     if view_mode == "噸數":
         fate_chart = (fate_abs / 1e6).rename(columns=FATE_COLS)
         st.caption("堆疊面積 = 廢棄物去向；單位：百萬噸。")
         st.area_chart(fate_chart, y_label="百萬噸")
     else:
-        row_total  = fate_abs.sum(axis=1)
-        fate_pct   = (fate_abs.div(row_total, axis=0) * 100).rename(columns=FATE_COLS)
+        row_total = fate_abs.sum(axis=1)
+        fate_pct  = (fate_abs.div(row_total, axis=0) * 100).rename(columns=FATE_COLS)
         st.caption("堆疊面積 = 廢棄物去向佔比（%）；由同份資料各年加總換算。")
         st.area_chart(fate_pct, y_label="%")
