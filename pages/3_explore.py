@@ -88,7 +88,7 @@ if sel_name:
     quad_plot["_group"] = quad_plot["Code"].apply(
         lambda c: sel_name if c == sel_code else "其他國家"
     )
-    color_map    = {sel_name: "#e63946", "其他國家": "#dddddd"}
+    color_map    = {"其他國家": "#dddddd", sel_name: "#e63946"}
     legend_title = "選取國家"
 else:
     quad_plot["_group"] = quad_plot["quadrant"]
