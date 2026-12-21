@@ -61,7 +61,7 @@ with st.container(border=True):
         )
         max_val = map_data[mcol].max()
 
-        map_data["_size"] = (map_data[mcol] / max_val).pow(0.5) * 700000 + 100000
+        map_data["_size"] = (map_data[mcol] / max_val).pow(0.5) * 800000
 
         def _map_color(v):
             norm = (v / max_val) ** 0.5
